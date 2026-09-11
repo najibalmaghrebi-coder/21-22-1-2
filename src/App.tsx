@@ -1,0 +1,158 @@
+import React, { useEffect, useState } from 'react';
+import { supabase, auth } from './lib/supabase';
+import type { Profile, Role } from './lib/types';
+import { I18nProvider, useI18n } from './lib/i18n';
+import { permsFor } from './lib/finance';
+import { Badge, btn, btnGhost, roleTone } from './lib/ui';
+import Dashboard from './pages/Dashboard';
+import Endowments from './pages/Endowments';
+import Accounts from './pages/Accounts';
+import Financings from './pages/Financings';
+import Projects from './pages/Projects';
+import Shariah from './pages/Shariah';
+import Ledger from './pages/Ledger';
+import Admin from './pages/Admin';
+
+type PageKey = 'dashboard' | 'endowments' | 'accounts' | 'financings' | 'projects' | 'shariah' | 'ledger' | 'admin';
+
+const NAV: PageKey[] = ['dashboard', 'endowments', 'accounts', 'financings', 'projects', 'shariah', 'ledger', 'admin'];
+
+
+function Gate() {
+  const { t, lang, setLang } = useI18n();
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-emerald-950 via-emerald-900 to-emerald-800 p-6">
+      <div className="w-full max-w-md rounded-2xl bg-white/95 p-8 text-center shadow-2xl">
+        <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-800 text-3xl text-amber-400">۞</div>
+        <h1 className="text-xl font-extrabold text-emerald-900">{t('appName')}</h1>
+        <p className="mt-1 text-xs text-slate-500">{t('appTag')}</p>
+        <p className="mt-6 rounded-xl bg-emerald-50 p-3 text-xs leading-6 text-emerald-900">{t('loginHint')}</p>
+        <button className={`${btn} mt-4 w-full py-3 text-base`} onClick={() => auth.openSignInModal()}>
+          {t('signIn')}
+        </button>
+        <button className="mt-4 text-xs font-bold text-emerald-700 underline" onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}>
+          {lang === 'ar' ? 'English' : 'العربية'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Shell({ profile, onSignOut }: { profile: Profile; onSignOut: () => void }) {
+  const { t, lang, setLang } = useI18n();
+  const [page, setPage] = useState<PageKey>('dashboard');
+  const perms = permsFor(profile.role);
+  const labels: Record<PageKey, string> = {
+    dashboard: t('dashboard'),
+    endowments: t('endowments'),
+    accounts: t('accounts'),
+    financings: t('financings'),
+    projects: t('projects'),
+    shariah: t('shariahPg'),
+    ledger: t('ledger'),
+    admin: t('adminPg'),
+  };
+
+  return (
+    <div className="flex min-h-screen bg-slate-100">
+      <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col bg-emerald-950 text-emerald-50">
+        <div className="border-b border-emerald-900 p-5">
+          <div className="mb-1 text-2xl text-amber-400">۞</div>
+          <div className="text-sm font-extrabold leading-6">{t('appName')}</div>
+          <div className="mt-0.5 text-[10px] text-emerald-300">{t('appTag')}</div>
+        </div>
+        <nav className="flex-1 space-y-1 overflow-y-auto p-3">
+          {NAV.map((k) => (
+            <button
+              key={k}
+              onClick={() => setPage(k)}
+              className={`block w-full rounded-lg px-3 py-2.5 text-start text-sm font-bold transition ${
+                page === k ? 'bg-amber-500 text-emerald-950' : 'text-emerald-100 hover:bg-emerald-900'
+              }`}
+            >
+              {labels[k]}
+            </button>
+          ))}
+        </nav>
+        <div className="border-t border-emerald-900 p-4">
+          <div className="mb-2 text-sm font-bold">{profile.full_name || profile.full_name_en}</div>
+          <Badge tone={roleTone(profile.role)}>{t(profile.role)}</Badge>
+          <button className={`${btnGhost} mt-3 block w-full`} onClick={onSignOut}>
+            {t('logout')}
+          </button>
+        </div>
+      </aside>
+
+      <main className="flex-1">
+        <header className="sticky top-0 z-40 flex items-center justify-between border-b border-slate-200 bg-white/90 px-6 py-3 backdrop-blur">
+          <h1 className="text-sm font-extrabold text-emerald-900">{labels[page]}</h1>
+          <button className={btnGhost} onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}>
+            {lang === 'ar' ? 'EN' : 'ع'}
+          </button>
+        </header>
+        <div className="p-6">
+          {page === 'dashboard' && <Dashboard />}
+          {page === 'endowments' && <Endowments perms={perms} />}
+          {page === 'accounts' && <Accounts perms={perms} />}
+          {page === 'financings' && <Financings perms={perms} role={profile.role as Role} />}
+          {page === 'projects' && <Projects perms={perms} />}
+          {page === 'shariah' && <Shariah perms={perms} />}
+          {page === 'ledger' && <Ledger perms={perms} />}
+          {page === 'admin' && <Admin perms={perms} />}
+        </div>
+      </main>
+    </div>
+  );
+}
+
+function Root() {
+  const { t } = useI18n();
+  const [session, setSession] = useState<boolean | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => setSession(!!data.session));
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(!!s));
+    return () => sub.subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (!session) return setProfile(null);
+    (async () => {
+      const { data: u } = await supabase.auth.getUser();
+      if (!u.user) return setProfile(null);
+      const { data: p } = await supabase.from('profiles').select('*').eq('user_id', u.user.id).single();
+      setProfile(p ?? { user_id: u.user.id, full_name: '', full_name_en: '', role: 'auditor', lang: 'ar' });
+    })();
+  }, [session]);
+
+  if (session === null) return null;
+  if (!session || !profile)
+    return (
+      <>
+        <Gate />
+        <SessionWatcher />
+      </>
+    );
+  return (
+    <Shell
+      profile={profile}
+      onSignOut={async () => {
+        await supabase.auth.signOut();
+      }}
+    />
+  );
+}
+
+/** redirect result of the Verdent sign-in modal back into state */
+function SessionWatcher() {
+  return null;
+}
+
+export default function App() {
+  return (
+    <I18nProvider>
+      <Root />
+    </I18nProvider>
+  );
+}
