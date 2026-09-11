@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import type { Branch } from '../lib/types';
 import { KINDS, buildSchedule, dateFmt, money } from '../lib/finance';
 import { useI18n } from '../lib/i18n';
 import { Badge, Card, Field, Modal, Table, btn, btnGhost, btnGold, inputCls, statusTone } from '../lib/ui';
@@ -12,6 +13,7 @@ export default function Financings({ perms, role }: { perms: Perms; role: Role }
   const [rows, setRows] = useState<Financing[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [reviews, setReviews] = useState<ShariahReview[]>([]);
+  const [branches, setBranches] = useState<Branch[]>([]);
   const [open, setOpen] = useState(false);
   const [detail, setDetail] = useState<Financing | null>(null);
   const [error, setError] = useState('');
@@ -26,6 +28,7 @@ export default function Financings({ perms, role }: { perms: Perms; role: Role }
     profit_rate: 6.5,
     term_months: 12,
     shariah_justification: '',
+    branch_id: '',
   };
   const [form, setForm] = useState(blank);
 
@@ -33,6 +36,7 @@ export default function Financings({ perms, role }: { perms: Perms; role: Role }
     supabase.from('financings').select('*').order('created_at', { ascending: false }).then((r) => r.data && setRows(r.data));
     supabase.from('shariah_reviews').select('*').then((r) => r.data && setReviews(r.data));
     supabase.from('projects').select('id,code,name').then((r) => r.data && setProjects(r.data as Project[]));
+    supabase.from('branches').select('*').then((r) => r.data && setBranches(r.data));
   };
   useEffect(() => {
     load();
@@ -45,7 +49,7 @@ export default function Financings({ perms, role }: { perms: Perms; role: Role }
     if (!form.client_name || form.principal <= 0) return setError('العميل والمبلغ مطلوبان | Client and principal are required');
     if (!form.shariah_justification.trim())
       return setError('المبررات الشرعية إلزامية لكل معاملة | Shariah justification is mandatory');
-    const payload = { ...form, project_id: form.project_id || null, status: 'pending' as const };
+    const payload = { ...form, project_id: form.project_id || null, branch_id: form.branch_id || null, status: 'pending' as const };
     const { error: e } = await supabase.from('financings').insert(payload);
     if (e) return setError(errText(e));
     await logAudit('create_financing', 'financing', payload.ref_no, { kind: payload.kind, principal: payload.principal });
@@ -56,6 +60,10 @@ export default function Financings({ perms, role }: { perms: Perms; role: Role }
 
   const transition = async (f: Financing, status: Financing['status']) => {
     setError('');
+    // dual control: large financings need executive/admin authority to activate
+    if (status === 'active' && f.principal >= 100000 && !perms.approveFinancing) {
+      return setError(t('thresholdNotice'));
+    }
     const { error: e } = await supabase.from('financings').update({ status }).eq('id', f.id);
     if (e) return setError(errText(e));
     await logAudit(`financing_${status}`, 'financing', f.ref_no);
@@ -158,6 +166,16 @@ export default function Financings({ perms, role }: { perms: Perms; role: Role }
           </Field>
           <Field label={t('term')}>
             <input type="number" className={inputCls} value={form.term_months} onChange={(e) => setForm({ ...form, term_months: +e.target.value })} />
+          </Field>
+          <Field label={t('branch')}>
+            <select className={inputCls} value={form.branch_id} onChange={(e) => setForm({ ...form, branch_id: e.target.value })}>
+              <option value="">—</option>
+              {branches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
           </Field>
         </div>
         <Field label={`${t('justification')} *`}>

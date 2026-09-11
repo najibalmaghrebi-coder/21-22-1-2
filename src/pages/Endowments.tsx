@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
-import type { Endowment } from '../lib/types';
-import { allocateReturn, money } from '../lib/finance';
+import type { AssetLease, Distribution, Endowment } from '../lib/types';
+import { allocateReturn, dateFmt, money } from '../lib/finance';
 import { useI18n } from '../lib/i18n';
-import { Badge, Card, Field, Modal, Table, btn, inputCls } from '../lib/ui';
+import { Badge, Card, Field, Modal, Table, btn, btnGhost, inputCls } from '../lib/ui';
 import { errText, logAudit } from '../lib/db';
 import type { Perms } from '../lib/finance';
 
@@ -16,6 +16,7 @@ const blank = {
   asset_desc: '',
   value: 0,
   status: 'perpetual' as 'perpetual' | 'temporary' | 'quarter',
+  end_date: '',
   dev_pct: 25,
   projects_pct: 60,
   waqif_pct: 15,
@@ -25,14 +26,61 @@ const blank = {
 export default function Endowments({ perms }: { perms: Perms }) {
   const { t } = useI18n();
   const [rows, setRows] = useState<Endowment[]>([]);
+  const [dists, setDists] = useState<Distribution[]>([]);
+  const [leases, setLeases] = useState<AssetLease[]>([]);
   const [open, setOpen] = useState(false);
+  const [distFor, setDistFor] = useState<Endowment | null>(null);
+  const [leaseFor, setLeaseFor] = useState<Endowment | null>(null);
+  const [distAmt, setDistAmt] = useState(0);
+  const [leaseForm, setLeaseForm] = useState({ tenant: '', annual_rent: 0, start_date: '', end_date: '' });
   const [form, setForm] = useState(blank);
   const [error, setError] = useState('');
 
-  const load = () => supabase.from('endowments').select('*').order('created_at').then((r) => r.data && setRows(r.data));
+  const load = () => {
+    supabase.from('endowments').select('*').order('created_at').then((r) => r.data && setRows(r.data));
+    supabase.from('distributions').select('*').order('created_at', { ascending: false }).then((r) => r.data && setDists(r.data));
+    supabase.from('asset_leases').select('*').order('created_at', { ascending: false }).then((r) => r.data && setLeases(r.data));
+  };
   useEffect(() => {
     load();
   }, []);
+
+  const postLedger = async (description: string, refA: string, refB: string, amount: number, category: 'allocation' | 'adjustment') =>
+    supabase.from('ledger_entries').insert([
+      { description, category, account_ref: refA, debit: amount, credit: 0 },
+      { description, category, account_ref: refB, debit: 0, credit: amount },
+    ]);
+
+  const runDistribution = async () => {
+    if (!distFor || distAmt <= 0) return;
+    setError('');
+    const e = distFor;
+    const dev = (distAmt * e.dev_pct) / 100;
+    const proj = (distAmt * e.projects_pct) / 100;
+    const waqif = (distAmt * e.waqif_pct) / 100;
+    const desc = `توزيع عوائد وقف: ${e.name}`;
+    const ins = await supabase
+      .from('distributions')
+      .insert({ endowment_id: e.id, total_return: distAmt, dev_amount: dev, projects_amount: proj, waqif_amount: waqif });
+    if (ins.error) return setError(errText(ins.error));
+    const led = await postLedger(desc, `WAQF-${e.id.slice(0, 8)}`, 'BANK-CASH', distAmt, 'allocation');
+    if (led.error) return setError(errText(led.error));
+    await logAudit('return_distribution', 'endowment', e.name, { total: distAmt, dev, proj, waqif });
+    setDistFor(null);
+    setDistAmt(0);
+    load();
+  };
+
+  const convertToPerpetual = async (e: Endowment) => {
+    setError('');
+    const waqifShare = (e.value * 0.05 * e.waqif_pct) / 100; // one annual return cycle's waqif share
+    const { error: e1 } = await supabase.from('endowments').update({ status: 'perpetual', waqif_pct: 0, projects_pct: e.projects_pct + e.waqif_pct }).eq('id', e.id);
+    if (e1) return setError(errText(e1));
+    const led = await postLedger(`تحويل حصة الواقف إلى المؤبد — ${e.name}`, `WAQF-${e.id.slice(0, 8)}`, 'WAQF-PERPETUAL', Math.round(waqifShare), 'adjustment');
+    if (led.error) return setError(errText(led.error));
+    await logAudit('convert_perpetual', 'endowment', e.name);
+    load();
+  };
 
   const submit = async () => {
     setError('');
@@ -59,9 +107,10 @@ export default function Endowments({ perms }: { perms: Perms }) {
         )}
       </div>
 
-      <Table head={[t('name'), t('waqif'), t('kind'), t('value'), t('status'), t('ratios'), t('allocation')]}>
+      <Table head={[t('name'), t('waqif'), t('kind'), t('value'), t('status'), t('ratios'), t('allocation'), t('actions')]}>
         {rows.map((e) => {
           const alloc = allocateReturn(e.value, 5, e.dev_pct, e.projects_pct, e.waqif_pct);
+          const expired = e.end_date && new Date(e.end_date) < new Date();
           return (
             <tr key={e.id} className="align-top">
               <td className="px-3 py-2.5">
@@ -78,6 +127,11 @@ export default function Endowments({ perms }: { perms: Perms }) {
                 <Badge tone={e.status === 'perpetual' ? 'green' : e.status === 'quarter' ? 'gold' : 'gray'}>
                   {t(e.status)}
                 </Badge>
+                {e.end_date && (
+                  <div className={`mt-1 text-[10px] ${expired ? 'font-bold text-red-600' : 'text-slate-400'}`}>
+                    {t('endDate')}: {dateFmt(e.end_date)}
+                  </div>
+                )}
               </td>
               <td className="px-3 py-2.5 font-mono text-xs">
                 {e.dev_pct}/{e.projects_pct}/{e.waqif_pct}
@@ -87,10 +141,72 @@ export default function Endowments({ perms }: { perms: Perms }) {
                 {t('waqifAcc')}: {money(alloc.waqif)}
                 <div className="mt-0.5 text-[10px] text-slate-400">(5% annual return example)</div>
               </td>
+              <td className="px-3 py-2.5">
+                <div className="flex flex-wrap gap-1">
+                  {perms.ledgerInsert && (
+                    <button className={btnGhost} onClick={() => setDistFor(e)}>
+                      {t('distribute')}
+                    </button>
+                  )}
+                  {perms.editRecords && e.kind === 'inkind' && (
+                    <button className={btnGhost} onClick={() => setLeaseFor(e)}>
+                      {t('newLease')}
+                    </button>
+                  )}
+                  {perms.editRecords && e.status !== 'perpetual' && (
+                    <button className={btnGhost} onClick={() => convertToPerpetual(e)}>
+                      {t('convertPerpetual')}
+                    </button>
+                  )}
+                </div>
+              </td>
             </tr>
           );
         })}
       </Table>
+
+      {dists.length > 0 && (
+        <Card title={`${t('distribute')} — ${dists.length}`}>
+          <Table head={[t('date'), t('endowments'), t('totalReturn'), t('devPct'), t('projects'), t('waqifAcc')]}>
+            {dists.slice(0, 10).map((d) => {
+              const e = rows.find((x) => x.id === d.endowment_id);
+              return (
+                <tr key={d.id}>
+                  <td className="px-3 py-2 text-xs">{dateFmt(d.entry_date)}</td>
+                  <td className="px-3 py-2">{e?.name ?? d.endowment_id.slice(0, 8)}</td>
+                  <td className="px-3 py-2 font-bold">{money(d.total_return)}</td>
+                  <td className="px-3 py-2 text-xs">{money(d.dev_amount)}</td>
+                  <td className="px-3 py-2 text-xs">{money(d.projects_amount)}</td>
+                  <td className="px-3 py-2 text-xs">{money(d.waqif_amount)}</td>
+                </tr>
+              );
+            })}
+          </Table>
+        </Card>
+      )}
+
+      {leases.length > 0 && (
+        <Card title={t('leases')}>
+          <Table head={[t('endowments'), t('tenant'), t('annualRent'), t('date'), t('status')]}>
+            {leases.map((l) => {
+              const e = rows.find((x) => x.id === l.endowment_id);
+              return (
+                <tr key={l.id}>
+                  <td className="px-3 py-2">{e?.name ?? l.endowment_id.slice(0, 8)}</td>
+                  <td className="px-3 py-2">{l.tenant}</td>
+                  <td className="px-3 py-2 font-semibold">{money(l.annual_rent)}</td>
+                  <td className="px-3 py-2 text-xs">
+                    {dateFmt(l.start_date)} → {dateFmt(l.end_date)}
+                  </td>
+                  <td className="px-3 py-2">
+                    <Badge tone={l.status === 'active' ? 'green' : 'gray'}>{l.status}</Badge>
+                  </td>
+                </tr>
+              );
+            })}
+          </Table>
+        </Card>
+      )}
 
       <Modal open={open} onClose={() => setOpen(false)} title={t('newEndowment')}>
         <div className="grid grid-cols-2 gap-3">
@@ -119,6 +235,11 @@ export default function Endowments({ perms }: { perms: Perms }) {
               <option value="quarter">{t('quarter')}</option>
             </select>
           </Field>
+          {form.status !== 'perpetual' && (
+            <Field label={t('endDate')}>
+              <input type="date" className={inputCls} value={form.end_date} onChange={(e) => setForm({ ...form, end_date: e.target.value })} />
+            </Field>
+          )}
           {form.kind === 'inkind' && (
             <>
               <Field label={t('assetKind')}>
@@ -152,6 +273,79 @@ export default function Endowments({ perms }: { perms: Perms }) {
             {t('save')}
           </button>
         </div>
+      </Modal>
+
+      <Modal open={!!distFor} onClose={() => setDistFor(null)} title={distFor ? `${t('distribute')} — ${distFor.name}` : ''}>
+        {distFor && (
+          <div className="space-y-3">
+            <p className="text-xs text-slate-500">
+              {t('ratios')}: {distFor.dev_pct}/{distFor.projects_pct}/{distFor.waqif_pct}
+            </p>
+            <Field label={t('totalReturn')}>
+              <input type="number" className={inputCls} value={distAmt || ''} onChange={(e) => setDistAmt(+e.target.value)} />
+            </Field>
+            {distAmt > 0 && (
+              <div className="grid grid-cols-3 gap-2 text-center text-sm">
+                <div className="rounded-lg bg-emerald-50 p-2">
+                  <div className="text-[10px] text-emerald-700">{t('devPct')}</div>
+                  <div className="font-extrabold">{money((distAmt * distFor.dev_pct) / 100)}</div>
+                </div>
+                <div className="rounded-lg bg-amber-50 p-2">
+                  <div className="text-[10px] text-amber-700">{t('projects')}</div>
+                  <div className="font-extrabold">{money((distAmt * distFor.projects_pct) / 100)}</div>
+                </div>
+                <div className="rounded-lg bg-slate-100 p-2">
+                  <div className="text-[10px] text-slate-500">{t('waqifAcc')}</div>
+                  <div className="font-extrabold">{money((distAmt * distFor.waqif_pct) / 100)}</div>
+                </div>
+              </div>
+            )}
+            {error && <p className="rounded-lg bg-red-50 p-2 text-sm font-semibold text-red-700">{error}</p>}
+            <div className="flex justify-end">
+              <button className={btn} disabled={distAmt <= 0} onClick={runDistribution}>
+                {t('save')}
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      <Modal open={!!leaseFor} onClose={() => setLeaseFor(null)} title={leaseFor ? `${t('newLease')} — ${leaseFor.name}` : ''}>
+        {leaseFor && (
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <Field label={t('tenant')}>
+                <input className={inputCls} value={leaseForm.tenant} onChange={(e) => setLeaseForm({ ...leaseForm, tenant: e.target.value })} />
+              </Field>
+              <Field label={t('annualRent')}>
+                <input type="number" className={inputCls} value={leaseForm.annual_rent || ''} onChange={(e) => setLeaseForm({ ...leaseForm, annual_rent: +e.target.value })} />
+              </Field>
+              <Field label={t('date')}>
+                <input type="date" className={inputCls} value={leaseForm.start_date} onChange={(e) => setLeaseForm({ ...leaseForm, start_date: e.target.value })} />
+              </Field>
+              <Field label={t('endDate')}>
+                <input type="date" className={inputCls} value={leaseForm.end_date} onChange={(e) => setLeaseForm({ ...leaseForm, end_date: e.target.value })} />
+              </Field>
+            </div>
+            <div className="flex justify-end">
+              <button
+                className={btn}
+                disabled={!leaseForm.tenant}
+                onClick={async () => {
+                  setError('');
+                  const { error: e } = await supabase.from('asset_leases').insert({ endowment_id: leaseFor.id, ...leaseForm, start_date: leaseForm.start_date || null, end_date: leaseForm.end_date || null });
+                  if (e) return setError(errText(e));
+                  await logAudit('create_lease', 'endowment', leaseFor.name, { tenant: leaseForm.tenant });
+                  setLeaseFor(null);
+                  setLeaseForm({ tenant: '', annual_rent: 0, start_date: '', end_date: '' });
+                  load();
+                }}
+              >
+                {t('save')}
+              </button>
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   );

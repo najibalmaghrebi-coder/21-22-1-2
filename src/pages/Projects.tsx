@@ -1,9 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabase';
-import type { Project, Sector } from '../lib/types';
+import type { ImpactMetric, Project, Sector } from '../lib/types';
 import { SECTORS, money } from '../lib/finance';
 import { useI18n } from '../lib/i18n';
-import { Badge, Bar, Card, Field, Modal, btn, inputCls } from '../lib/ui';
+import { Badge, Bar, Card, Field, Modal, btn, btnGhost, inputCls } from '../lib/ui';
 import { errText, logAudit } from '../lib/db';
 import type { Perms } from '../lib/finance';
 
@@ -35,14 +35,43 @@ const blank = {
 export default function Projects({ perms }: { perms: Perms }) {
   const { t } = useI18n();
   const [rows, setRows] = useState<Project[]>([]);
+  const [metrics, setMetrics] = useState<ImpactMetric[]>([]);
   const [open, setOpen] = useState(false);
+  const [metricFor, setMetricFor] = useState<Project | null>(null);
+  const [metricForm, setMetricForm] = useState({ name: '', value: 0, unit: '' });
   const [form, setForm] = useState(blank);
   const [error, setError] = useState('');
 
-  const load = () => supabase.from('projects').select('*').order('code').then((r) => r.data && setRows(r.data));
+  const load = () => {
+    supabase.from('projects').select('*').order('code').then((r) => r.data && setRows(r.data));
+    supabase.from('impact_metrics').select('*').order('recorded_at', { ascending: false }).then((r) => r.data && setMetrics(r.data));
+  };
   useEffect(() => {
     load();
   }, []);
+
+  const sdgImpact = useMemo(() => {
+    const m = new Map<number, { projects: number; beneficiaries: number; budget: number }>();
+    rows.forEach((p) => {
+      const cur = m.get(p.sdg_goal) ?? { projects: 0, beneficiaries: 0, budget: 0 };
+      cur.projects += 1;
+      cur.beneficiaries += p.beneficiaries;
+      cur.budget += p.budget;
+      m.set(p.sdg_goal, cur);
+    });
+    return [...m.entries()].sort((a, b) => a[0] - b[0]);
+  }, [rows]);
+
+  const addMetric = async () => {
+    if (!metricFor || !metricForm.name) return;
+    setError('');
+    const { error: e } = await supabase.from('impact_metrics').insert({ project_id: metricFor.id, ...metricForm });
+    if (e) return setError(errText(e));
+    await logAudit('add_metric', 'project', metricFor.code, { name: metricForm.name });
+    setMetricFor(null);
+    setMetricForm({ name: '', value: 0, unit: '' });
+    load();
+  };
 
   const submit = async () => {
     setError('');
@@ -98,10 +127,47 @@ export default function Projects({ perms }: { perms: Perms }) {
               <div className="mt-2 text-xs text-slate-500">
                 👥 {t('beneficiaries')}: {new Intl.NumberFormat('en-US').format(p.beneficiaries)}
               </div>
+              {metrics.filter((m) => m.project_id === p.id).length > 0 && (
+                <div className="mt-2 rounded-lg bg-emerald-50/60 p-2">
+                  <div className="mb-1 text-[10px] font-bold text-emerald-800">{t('impact')}</div>
+                  {metrics
+                    .filter((m) => m.project_id === p.id)
+                    .slice(0, 3)
+                    .map((m) => (
+                      <div key={m.id} className="flex justify-between text-[11px] text-slate-600">
+                        <span>📈 {m.name}</span>
+                        <span className="font-bold">
+                          {new Intl.NumberFormat('en-US').format(m.value)} {m.unit}
+                        </span>
+                      </div>
+                    ))}
+                </div>
+              )}
+              {perms.editRecords && (
+                <button className={`${btnGhost} mt-2`} onClick={() => setMetricFor(p)}>
+                  + {t('addMetric')}
+                </button>
+              )}
             </Card>
           );
         })}
       </div>
+
+      <Card title={t('sdgImpact')}>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {sdgImpact.map(([goal, v]) => (
+            <div key={goal} className="rounded-xl border border-slate-200 p-3">
+              <div className="mb-1 flex items-center justify-between">
+                <Badge tone="blue">SDG {goal} · {SDGS[goal] ?? ''}</Badge>
+                <span className="text-xs text-slate-400">{v.projects} 📁</span>
+              </div>
+              <div className="text-xs text-slate-500">
+                👥 {new Intl.NumberFormat('en-US').format(v.beneficiaries)} · {money(v.budget)}
+              </div>
+            </div>
+          ))}
+        </div>
+      </Card>
 
       <Modal open={open} onClose={() => setOpen(false)} title={t('newProject')}>
         <div className="grid grid-cols-2 gap-3">
@@ -148,6 +214,31 @@ export default function Projects({ perms }: { perms: Perms }) {
             {t('save')}
           </button>
         </div>
+      </Modal>
+
+      <Modal open={!!metricFor} onClose={() => setMetricFor(null)} title={metricFor ? `${t('addMetric')} — ${metricFor.name}` : ''}>
+        {metricFor && (
+          <div className="space-y-3">
+            <div className="grid grid-cols-3 gap-3">
+              <div className="col-span-2">
+                <Field label={t('name')}>
+                  <input className={inputCls} value={metricForm.name} onChange={(e) => setMetricForm({ ...metricForm, name: e.target.value })} />
+                </Field>
+              </div>
+              <Field label={t('value')}>
+                <input type="number" className={inputCls} value={metricForm.value || ''} onChange={(e) => setMetricForm({ ...metricForm, value: +e.target.value })} />
+              </Field>
+            </div>
+            <Field label={t('unitLabel')}>
+              <input className={inputCls} value={metricForm.unit} onChange={(e) => setMetricForm({ ...metricForm, unit: e.target.value })} placeholder="طن / بئر / زيارة" />
+            </Field>
+            <div className="flex justify-end">
+              <button className={btn} disabled={!metricForm.name} onClick={addMetric}>
+                {t('save')}
+              </button>
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   );

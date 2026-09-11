@@ -1,9 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import type { LedgerEntry, LedgerCategory } from '../lib/types';
 import { dateFmt, money } from '../lib/finance';
 import { useI18n } from '../lib/i18n';
-import { Card, Field, Table, btn, inputCls } from '../lib/ui';
+import { Card, Field, Table, btn, btnGhost, inputCls } from '../lib/ui';
 import { errText, logAudit } from '../lib/db';
 import type { Perms } from '../lib/finance';
 
@@ -18,14 +18,52 @@ export default function Ledger({ perms }: { perms: Perms }) {
   const [form, setForm] = useState(blank);
   const [error, setError] = useState('');
   const [testMsg, setTestMsg] = useState('');
+  const [chainMsg, setChainMsg] = useState('');
+  const [showReports, setShowReports] = useState(false);
 
-  const load = () => supabase.from('ledger_entries').select('*').order('id', { ascending: false }).limit(300).then((r) => r.data && setRows(r.data));
-  useEffect(() => {
-    load();
+  React.useEffect(() => {
+    supabase.from('ledger_entries').select('*').order('id', { ascending: false }).limit(300).then((r) => r.data && setRows(r.data));
   }, []);
 
   const totalD = rows.reduce((s, r) => s + r.debit, 0);
   const totalC = rows.reduce((s, r) => s + r.credit, 0);
+
+  const trialBalance = useMemo(() => {
+    const m = new Map<string, { d: number; c: number }>();
+    rows.forEach((r) => {
+      const cur = m.get(r.account_ref) ?? { d: 0, c: 0 };
+      cur.d += r.debit;
+      cur.c += r.credit;
+      m.set(r.account_ref, cur);
+    });
+    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  }, [rows]);
+
+  const exportCsv = () => {
+    const head = 'id,date,description,category,account_ref,debit,credit\n';
+    const body = rows
+      .slice()
+      .reverse()
+      .map((r) => [r.id, r.entry_date, `"${r.description.replace(/"/g, '""')}"`, r.category, r.account_ref, r.debit, r.credit].join(','))
+      .join('\n');
+    const url = URL.createObjectURL(new Blob(['\uFEFF' + head + body], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `waqf-ledger-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const verifyChain = async () => {
+    setChainMsg('');
+    const { data, error: e } = await supabase.rpc('verify_ledger_chain');
+    if (e) return setChainMsg(`✗ ${errText(e)}`);
+    const v = data as { valid: boolean; entries?: number; broken_at?: number };
+    setChainMsg(v.valid ? `✓ ${t('chainValid')} (${v.entries})` : `✗ ${t('chainBroken')} #${v.broken_at}`);
+    await logAudit('ledger_chain_verify', 'ledger', '', { valid: v.valid });
+  };
+
+  const load = () => supabase.from('ledger_entries').select('*').order('id', { ascending: false }).limit(300).then((r) => r.data && setRows(r.data));
 
   const submitEntry = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -72,16 +110,47 @@ export default function Ledger({ perms }: { perms: Perms }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-xl font-extrabold text-emerald-900">{t('ledger')}</h2>
-        {perms.ledgerInsert && (
-          <button className={btn} onClick={() => setOpen(true)}>
-            + {t('newEntry')}
+        <div className="flex flex-wrap gap-2">
+          <button className={btnGhost} onClick={() => setShowReports(!showReports)}>
+            📊 {t('reports')}
           </button>
-        )}
+          <button className={btnGhost} onClick={exportCsv}>
+            ⬇ {t('exportCsv')}
+          </button>
+          <button className={btnGhost} onClick={verifyChain}>
+            🔗 {t('verifyChain')}
+          </button>
+          {perms.ledgerInsert && (
+            <button className={btn} onClick={() => setOpen(true)}>
+              + {t('newEntry')}
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs font-bold text-sky-900">🔒 {t('ledgerNote')}</div>
       {error && <p className="rounded-lg bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
       {testMsg && <p className="rounded-lg bg-emerald-50 p-3 text-sm font-semibold text-emerald-800">{testMsg}</p>}
+      {chainMsg && <p className="rounded-lg bg-indigo-50 p-3 text-sm font-semibold text-indigo-800">{chainMsg}</p>}
+
+      {showReports && (
+        <Card title={t('trialBalance')}>
+          <Table head={[t('accountRef'), t('debit'), t('credit')]}>
+            {trialBalance.map(([ref, v]) => (
+              <tr key={ref}>
+                <td className="px-3 py-2 font-mono text-xs">{ref}</td>
+                <td className="px-3 py-2 font-semibold text-emerald-800">{money(v.d)}</td>
+                <td className="px-3 py-2 font-semibold text-amber-700">{money(v.c)}</td>
+              </tr>
+            ))}
+            <tr className="bg-slate-50 font-extrabold">
+              <td className="px-3 py-2">{t('total')}</td>
+              <td className="px-3 py-2 text-emerald-800">{money(trialBalance.reduce((s, [, v]) => s + v.d, 0))}</td>
+              <td className="px-3 py-2 text-amber-700">{money(trialBalance.reduce((s, [, v]) => s + v.c, 0))}</td>
+            </tr>
+          </Table>
+        </Card>
+      )}
 
       <Card>
         <Table head={['#', t('date'), t('description'), t('category'), t('accountRef'), t('debit'), t('credit'), t('actions')]}>

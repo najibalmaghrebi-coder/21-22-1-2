@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
-import type { Financing, ShariahReview } from '../lib/types';
+import type { Financing, ShariaMinute, ShariahReview } from '../lib/types';
 import { dateFmt, money } from '../lib/finance';
 import { useI18n } from '../lib/i18n';
-import { Badge, Card, Empty, Field, Table, btn, btnGold, inputCls } from '../lib/ui';
+import { Badge, Card, Empty, Field, KPI, Modal, Table, btn, btnGhost, btnGold, inputCls } from '../lib/ui';
 import { errText, logAudit } from '../lib/db';
 import type { Perms } from '../lib/finance';
 
@@ -11,6 +11,9 @@ export default function Shariah({ perms }: { perms: Perms }) {
   const { t } = useI18n();
   const [pending, setPending] = useState<Financing[]>([]);
   const [history, setHistory] = useState<ShariahReview[]>([]);
+  const [minutes, setMinutes] = useState<ShariaMinute[]>([]);
+  const [minuteOpen, setMinuteOpen] = useState(false);
+  const [minuteForm, setMinuteForm] = useState({ attendees: '', summary: '' });
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [me, setMe] = useState<{ id: string; name: string }>({ id: '', name: '' });
@@ -18,6 +21,7 @@ export default function Shariah({ perms }: { perms: Perms }) {
   const load = () => {
     supabase.from('financings').select('*').eq('status', 'pending').then((r) => r.data && setPending(r.data));
     supabase.from('shariah_reviews').select('*').order('decided_at', { ascending: false }).then((r) => r.data && setHistory(r.data));
+    supabase.from('shariah_minutes').select('*').order('session_date', { ascending: false }).then((r) => r.data && setMinutes(r.data));
   };
 
   useEffect(() => {
@@ -55,7 +59,17 @@ export default function Shariah({ perms }: { perms: Perms }) {
 
   return (
     <div className="space-y-5">
-      <h2 className="text-xl font-extrabold text-emerald-900">{t('shariah')}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-xl font-extrabold text-emerald-900">{t('shariahPg')}</h2>
+        {perms.shariahDecide && (
+          <button className={btnGhost} onClick={() => setMinuteOpen(true)}>
+            + {t('addMinute')}
+          </button>
+        )}
+      </div>
+
+      <ComplianceStats history={history} />
+
       {error && <p className="rounded-lg bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
 
       <Card title={t('reviewQueue')}>
@@ -119,6 +133,68 @@ export default function Shariah({ perms }: { perms: Perms }) {
           })}
         </Table>
       </Card>
+
+      <Card title={t('minutes')}>
+        {minutes.length === 0 ? (
+          <Empty text={t('noPending')} />
+        ) : (
+          <Table head={[t('date'), t('attendees'), t('notes')]}>
+            {minutes.map((m) => (
+              <tr key={m.id}>
+                <td className="px-3 py-2.5 text-xs">{dateFmt(m.session_date)}</td>
+                <td className="px-3 py-2.5 text-sm">{m.attendees}</td>
+                <td className="px-3 py-2.5 text-xs text-slate-600">{m.summary}</td>
+              </tr>
+            ))}
+          </Table>
+        )}
+      </Card>
+
+      <Modal open={minuteOpen} onClose={() => setMinuteOpen(false)} title={t('addMinute')}>
+        <div className="space-y-3">
+          <Field label={t('attendees')}>
+            <input className={inputCls} value={minuteForm.attendees} onChange={(e) => setMinuteForm({ ...minuteForm, attendees: e.target.value })} />
+          </Field>
+          <Field label={t('notes')}>
+            <textarea rows={4} className={inputCls} value={minuteForm.summary} onChange={(e) => setMinuteForm({ ...minuteForm, summary: e.target.value })} />
+          </Field>
+          <div className="flex justify-end">
+            <button
+              className={btn}
+              disabled={!minuteForm.summary}
+              onClick={async () => {
+                const { error: e } = await supabase.from('shariah_minutes').insert(minuteForm);
+                if (e) return setError(errText(e));
+                await logAudit('shariah_minute', 'shariah_minutes');
+                setMinuteOpen(false);
+                setMinuteForm({ attendees: '', summary: '' });
+                load();
+              }}
+            >
+              {t('save')}
+            </button>
+          </div>
+        </div>
+      </Modal>
+    </div>
+  );
+}
+
+function ComplianceStats({ history }: { history: ShariahReview[] }) {
+  const { t } = useI18n();
+  if (history.length === 0) return null;
+  const approved = history.filter((r) => r.decision === 'approved').length;
+  const rate = Math.round((approved / history.length) * 100);
+  const avgDays = (() => {
+    const ds = history.map((r) => (Date.now() - new Date(r.decided_at).getTime()) / 86400000).filter((d) => d >= 0);
+    return ds.length ? Math.round(ds.reduce((a, b) => a + b, 0) / ds.length) : 0;
+  })();
+  return (
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <KPI label={t('compliance')} value={`${history.length}`} />
+      <KPI label={t('preApproved')} value={`${rate}%`} tone={rate >= 60 ? 'green' : 'gold'} />
+      <KPI label={t('avgReviewDays')} value={String(avgDays)} tone="gold" />
+      <KPI label={t('rejected')} value={String(history.length - approved)} tone={history.length - approved ? 'amber' : 'green'} />
     </div>
   );
 }

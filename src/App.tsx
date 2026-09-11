@@ -12,10 +12,11 @@ import Projects from './pages/Projects';
 import Shariah from './pages/Shariah';
 import Ledger from './pages/Ledger';
 import Admin from './pages/Admin';
+import SukukPage from './pages/Sukuk';
 
-type PageKey = 'dashboard' | 'endowments' | 'accounts' | 'financings' | 'projects' | 'shariah' | 'ledger' | 'admin';
+type PageKey = 'dashboard' | 'endowments' | 'accounts' | 'financings' | 'projects' | 'sukuk' | 'shariah' | 'ledger' | 'admin';
 
-const NAV: PageKey[] = ['dashboard', 'endowments', 'accounts', 'financings', 'projects', 'shariah', 'ledger', 'admin'];
+const NAV: PageKey[] = ['dashboard', 'endowments', 'sukuk', 'accounts', 'financings', 'projects', 'shariah', 'ledger', 'admin'];
 
 
 function Gate() {
@@ -47,6 +48,7 @@ function Shell({ profile, onSignOut }: { profile: Profile; onSignOut: () => void
   const labels: Record<PageKey, string> = {
     dashboard: t('dashboard'),
     endowments: t('endowments'),
+    sukuk: t('sukukPg'),
     accounts: t('accounts'),
     financings: t('financings'),
     projects: t('projects'),
@@ -54,6 +56,21 @@ function Shell({ profile, onSignOut }: { profile: Profile; onSignOut: () => void
     ledger: t('ledger'),
     admin: t('adminPg'),
   };
+
+  // auto sign-out after 30 minutes of inactivity
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const reset = () => {
+      clearTimeout(timer);
+      timer = setTimeout(onSignOut, 30 * 60 * 1000);
+    };
+    ['mousemove', 'keydown', 'click', 'scroll'].forEach((ev) => window.addEventListener(ev, reset, { passive: true }));
+    reset();
+    return () => {
+      clearTimeout(timer);
+      ['mousemove', 'keydown', 'click', 'scroll'].forEach((ev) => window.removeEventListener(ev, reset));
+    };
+  }, [onSignOut]);
 
   return (
     <div className="flex min-h-screen bg-slate-100">
@@ -97,6 +114,7 @@ function Shell({ profile, onSignOut }: { profile: Profile; onSignOut: () => void
         <div className="p-6">
           {page === 'dashboard' && <Dashboard />}
           {page === 'endowments' && <Endowments perms={perms} />}
+          {page === 'sukuk' && <SukukPage perms={perms} />}
           {page === 'accounts' && <Accounts perms={perms} />}
           {page === 'financings' && <Financings perms={perms} role={profile.role as Role} />}
           {page === 'projects' && <Projects perms={perms} />}
