@@ -55,9 +55,10 @@ export default function Endowments({ perms }: { perms: Perms }) {
     if (!distFor || distAmt <= 0) return;
     setError('');
     const e = distFor;
-    const dev = (distAmt * e.dev_pct) / 100;
-    const proj = (distAmt * e.projects_pct) / 100;
-    const waqif = (distAmt * e.waqif_pct) / 100;
+    // exact split: round first two components, derive the third so parts always sum to total
+    const dev = Math.round((distAmt * e.dev_pct) / 100);
+    const proj = Math.round((distAmt * e.projects_pct) / 100);
+    const waqif = distAmt - dev - proj;
     const desc = `توزيع عوائد وقف: ${e.name}`;
     const ins = await supabase
       .from('distributions')

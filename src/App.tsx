@@ -1,18 +1,20 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { supabase, auth } from './lib/supabase';
 import type { Profile, Role } from './lib/types';
 import { I18nProvider, useI18n } from './lib/i18n';
 import { permsFor } from './lib/finance';
 import { Badge, btn, btnGhost, roleTone } from './lib/ui';
-import Dashboard from './pages/Dashboard';
-import Endowments from './pages/Endowments';
-import Accounts from './pages/Accounts';
-import Financings from './pages/Financings';
-import Projects from './pages/Projects';
-import Shariah from './pages/Shariah';
-import Ledger from './pages/Ledger';
-import Admin from './pages/Admin';
-import SukukPage from './pages/Sukuk';
+
+// code-splitting: each module loads on demand
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Endowments = lazy(() => import('./pages/Endowments'));
+const Accounts = lazy(() => import('./pages/Accounts'));
+const Financings = lazy(() => import('./pages/Financings'));
+const Projects = lazy(() => import('./pages/Projects'));
+const Shariah = lazy(() => import('./pages/Shariah'));
+const Ledger = lazy(() => import('./pages/Ledger'));
+const Admin = lazy(() => import('./pages/Admin'));
+const SukukPage = lazy(() => import('./pages/Sukuk'));
 
 type PageKey = 'dashboard' | 'endowments' | 'accounts' | 'financings' | 'projects' | 'sukuk' | 'shariah' | 'ledger' | 'admin';
 
@@ -112,15 +114,17 @@ function Shell({ profile, onSignOut }: { profile: Profile; onSignOut: () => void
           </button>
         </header>
         <div className="p-6">
-          {page === 'dashboard' && <Dashboard />}
-          {page === 'endowments' && <Endowments perms={perms} />}
-          {page === 'sukuk' && <SukukPage perms={perms} />}
-          {page === 'accounts' && <Accounts perms={perms} />}
-          {page === 'financings' && <Financings perms={perms} role={profile.role as Role} />}
-          {page === 'projects' && <Projects perms={perms} />}
-          {page === 'shariah' && <Shariah perms={perms} />}
-          {page === 'ledger' && <Ledger perms={perms} />}
-          {page === 'admin' && <Admin perms={perms} />}
+          <Suspense fallback={<div className="p-10 text-center text-sm font-bold text-emerald-700">…</div>}>
+            {page === 'dashboard' && <Dashboard />}
+            {page === 'endowments' && <Endowments perms={perms} />}
+            {page === 'sukuk' && <SukukPage perms={perms} />}
+            {page === 'accounts' && <Accounts perms={perms} />}
+            {page === 'financings' && <Financings perms={perms} role={profile.role as Role} />}
+            {page === 'projects' && <Projects perms={perms} />}
+            {page === 'shariah' && <Shariah perms={perms} />}
+            {page === 'ledger' && <Ledger perms={perms} />}
+            {page === 'admin' && <Admin perms={perms} />}
+          </Suspense>
         </div>
       </main>
     </div>

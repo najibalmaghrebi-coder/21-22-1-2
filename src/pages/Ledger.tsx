@@ -83,10 +83,17 @@ export default function Ledger({ perms }: { perms: Perms }) {
 
   const reverse = async (row: LedgerEntry) => {
     setError('');
-    const { error: e } = await supabase.from('ledger_entries').insert([
-      { description: `${t('reversalOf')} #${row.id} — ${row.description}`, category: 'reversal', account_ref: row.account_ref, debit: row.credit, credit: 0, ref_type: 'reversal', ref_id: null },
-      { description: `${t('reversalOf')} #${row.id} — ${row.description}`, category: 'reversal', account_ref: row.account_ref, debit: 0, credit: row.debit, ref_type: 'reversal', ref_id: null },
-    ]);
+    // one exact offsetting row: a debit row is reversed by a credit row on the same ref, and vice versa
+    const isDebit = row.debit > 0;
+    const { error: e } = await supabase.from('ledger_entries').insert({
+      description: `${t('reversalOf')} #${row.id} — ${row.description}`,
+      category: 'reversal',
+      account_ref: row.account_ref,
+      debit: isDebit ? 0 : row.credit,
+      credit: isDebit ? row.debit : 0,
+      ref_type: 'reversal',
+      ref_id: null,
+    });
     if (e) return setError(errText(e));
     await logAudit('ledger_reversal', 'ledger', String(row.id));
     load();
@@ -135,6 +142,21 @@ export default function Ledger({ perms }: { perms: Perms }) {
 
       {showReports && (
         <Card title={t('trialBalance')}>
+          <div className="mb-2 flex items-center justify-between">
+            {(() => {
+              const d = trialBalance.reduce((s, [, v]) => s + v.d, 0);
+              const c = trialBalance.reduce((s, [, v]) => s + v.c, 0);
+              const balanced = Math.abs(d - c) < 0.01;
+              return (
+                <span className={`inline-block rounded-full px-3 py-1 text-xs font-bold ${balanced ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700'}`}>
+                  {balanced ? '✓ ' + t('chainValid').split('—')[0].trim() + ' — ' + t('trialBalance') : '✗ ' + (d - c).toFixed(2)}
+                </span>
+              );
+            })()}
+            <button className={btnGhost} onClick={() => window.print()}>
+              🖨 {t('print')}
+            </button>
+          </div>
           <Table head={[t('accountRef'), t('debit'), t('credit')]}>
             {trialBalance.map(([ref, v]) => (
               <tr key={ref}>

@@ -3,7 +3,7 @@ import { supabase } from '../lib/supabase';
 import type { Branch } from '../lib/types';
 import { KINDS, buildSchedule, dateFmt, money } from '../lib/finance';
 import { useI18n } from '../lib/i18n';
-import { Badge, Card, Field, Modal, Table, btn, btnGhost, btnGold, inputCls, statusTone } from '../lib/ui';
+import { Badge, Bar, Card, Field, Modal, Table, btn, btnGhost, btnGold, inputCls, statusTone } from '../lib/ui';
 import { errText, logAudit } from '../lib/db';
 import type { Perms } from '../lib/finance';
 import type { Financing, FinancingKind, Project, Role, ShariahReview } from '../lib/types';
@@ -197,7 +197,16 @@ export default function Financings({ perms, role }: { perms: Perms; role: Role }
 
       {/* detail */}
       <Modal open={!!detail} onClose={() => setDetail(null)} title={detail ? `${detail.ref_no} — ${t(detail.kind)}` : ''}>
-        {detail && <FinancingDetail f={detail} projectName={projName(detail.project_id)} review={reviewOf(detail.id)} role={role} />}
+        {detail && (
+          <FinancingDetail
+            f={detail}
+            projectName={projName(detail.project_id)}
+            review={reviewOf(detail.id)}
+            role={role}
+            canPost={perms.ledgerInsert}
+            onPosted={load}
+          />
+        )}
       </Modal>
     </div>
   );
@@ -207,15 +216,50 @@ function FinancingDetail({
   f,
   projectName,
   review,
-  role,
+  canPost,
+  onPosted,
 }: {
   f: Financing;
   projectName: string;
   review?: ShariahReview;
   role: Role;
+  canPost: boolean;
+  onPosted: () => void;
 }) {
   const { t } = useI18n();
   const sch = buildSchedule(f);
+  const [paid, setPaid] = useState(0);
+  const [inst, setInst] = useState(0);
+  const [err, setErr] = useState('');
+
+  useEffect(() => {
+    if (!f.ref_no) return;
+    supabase
+      .from('ledger_entries')
+      .select('debit')
+      .eq('category', 'repayment')
+      .eq('account_ref', f.ref_no)
+      .then((r) => r.data && setPaid(r.data.reduce((s, x) => s + x.debit, 0)));
+  }, [f.ref_no]);
+
+  const recordInstallment = async () => {
+    setErr('');
+    if (inst <= 0) return;
+    const remaining = sch.total - paid;
+    const amt = Math.min(inst, remaining);
+    const desc = `${t('repayments')} — ${f.ref_no}`;
+    const { error: e } = await supabase.from('ledger_entries').insert([
+      { description: desc, category: 'repayment', account_ref: f.ref_no, debit: amt, credit: 0 },
+      { description: desc, category: 'repayment', account_ref: 'BANK-CASH', debit: 0, credit: amt },
+    ]);
+    if (e) return setErr(errText(e));
+    await logAudit('installment_paid', 'financing', f.ref_no, { amount: amt });
+    setInst(0);
+    onPosted();
+  };
+
+  const pct = sch.total ? Math.min(100, (paid / sch.total) * 100) : 0;
+
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-3 gap-3 text-sm">
@@ -232,6 +276,32 @@ function FinancingDetail({
           <div className="font-extrabold">{money(sch.total)}</div>
         </div>
       </div>
+
+      {(f.status === 'active' || f.status === 'completed') && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3">
+          <div className="mb-1 flex justify-between text-xs font-bold text-slate-600">
+            <span>{t('repayments')}: {money(paid)}</span>
+            <span>{pct.toFixed(0)}%</span>
+          </div>
+          <Bar pct={pct} tone={pct >= 100 ? 'bg-emerald-600' : 'bg-amber-500'} />
+          {f.status === 'active' && canPost && pct < 100 && (
+            <div className="mt-2 flex gap-2">
+              <input
+                type="number"
+                className={`${inputCls} flex-1`}
+                value={inst || ''}
+                onChange={(e) => setInst(+e.target.value)}
+                placeholder={money(sch.total - paid)}
+              />
+              <button className={btn} onClick={recordInstallment}>
+                {t('repayments')} +
+              </button>
+            </div>
+          )}
+          {err && <p className="mt-2 rounded bg-red-50 p-2 text-xs font-semibold text-red-700">{err}</p>}
+        </div>
+      )}
+
       <div className="text-sm">
         <span className="font-bold text-slate-500">{t('projects')}: </span>
         {projectName}

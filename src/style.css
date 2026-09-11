@@ -13,3 +13,18 @@ body {
 table {
   border-collapse: collapse;
 }
+
+/* print: reports only */
+@media print {
+  aside,
+  header,
+  .no-print {
+    display: none !important;
+  }
+  main {
+    padding: 0 !important;
+  }
+  body {
+    background: #fff;
+  }
+}
