@@ -1,7 +1,10 @@
 import type { Financing, FinancingKind, Role, Sector } from './types';
 
-export const money = (n: number) =>
-  '$' + new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(n || 0);
+export const money = (n: number) => {
+  const lang = (typeof document !== 'undefined' && document.documentElement.lang) || 'ar';
+  const num = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(n || 0);
+  return lang === 'ar' ? `${num} ر.ي` : `YER ${num}`;
+};
 
 export const dateFmt = (s?: string | null) =>
   s ? new Date(s).toISOString().slice(0, 10) : '—';

@@ -23,7 +23,7 @@ function Gate() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-emerald-950 via-emerald-900 to-emerald-800 p-6">
       <div className="w-full max-w-md rounded-2xl bg-white/95 p-8 text-center shadow-2xl">
-        <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-800 text-3xl text-amber-400">۞</div>
+        <img src="/logo.png" alt="شعار البنك الوقفي للتنمية المستدامة" className="mx-auto mb-4 h-24 w-24 object-contain" />
         <h1 className="text-xl font-extrabold text-emerald-900">{t('appName')}</h1>
         <p className="mt-1 text-xs text-slate-500">{t('appTag')}</p>
         <p className="mt-6 rounded-xl bg-emerald-50 p-3 text-xs leading-6 text-emerald-900">{t('loginHint')}</p>
@@ -57,7 +57,7 @@ function Shell({ profile, onSignOut }: { profile: Profile; onSignOut: () => void
     <div className="flex min-h-screen bg-slate-100">
       <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col bg-emerald-950 text-emerald-50">
         <div className="border-b border-emerald-900 p-5">
-          <div className="mb-1 text-2xl text-amber-400">۞</div>
+          <img src="/logo.png" alt="Waqf Bank logo" className="mb-2 h-16 w-16 object-contain" />
           <div className="text-sm font-extrabold leading-6">{t('appName')}</div>
           <div className="mt-0.5 text-[10px] text-emerald-300">{t('appTag')}</div>
         </div>
