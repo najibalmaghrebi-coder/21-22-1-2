@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import type { LedgerEntry, LedgerCategory } from '../lib/types';
-import { dateFmt, money } from '../lib/finance';
+import { dateFmt, money, validateLedgerInput } from '../lib/finance';
 import { useI18n } from '../lib/i18n';
 import { Card, Field, Table, btn, btnGhost, inputCls } from '../lib/ui';
 import { errText, logAudit } from '../lib/db';
@@ -68,8 +68,9 @@ export default function Ledger({ perms }: { perms: Perms }) {
   const submitEntry = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    if (!form.description || form.amount <= 0 || !form.debitRef || !form.creditRef)
-      return setError('جميع حقول القيد المزدوج مطلوبة | All double-entry fields are required');
+    const validation = validateLedgerInput(form);
+    if (validation.length) return setError(validation.join(' | '));
+
     const { error: e1 } = await supabase.from('ledger_entries').insert([
       { description: form.description, category: form.category, account_ref: form.debitRef, debit: form.amount, credit: 0 },
       { description: form.description, category: form.category, account_ref: form.creditRef, debit: 0, credit: form.amount },

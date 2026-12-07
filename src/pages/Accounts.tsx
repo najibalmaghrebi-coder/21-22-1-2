@@ -38,15 +38,38 @@ export default function Accounts({ perms }: { perms: Perms }) {
     load();
   };
 
+  const activeAccounts = rows.filter((a) => a.status === 'active').length;
+  const totalBalance = rows.reduce((s, a) => s + a.balance, 0);
+  const waqifAccounts = rows.filter((a) => a.holder_kind === 'waqif').length;
+
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-xl font-extrabold text-emerald-900">{t('accounts')}</h2>
-        {perms.editRecords && (
-          <button className={btn} onClick={() => setOpen(true)}>
-            + {t('newAccount')}
-          </button>
-        )}
+      <div className="overflow-hidden rounded-[30px] border border-emerald-200/80 bg-[linear-gradient(135deg,_rgba(8,35,27,0.96)_0%,_rgba(16,82,64,0.92)_42%,_rgba(191,143,48,0.88)_100%)] p-5 text-white shadow-[0_20px_45px_rgba(20,59,46,0.24)]">
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div>
+            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-amber-100/80">Portfolio overview</p>
+            <h2 className="mt-2 text-2xl font-black text-white">{t('accounts')}</h2>
+          </div>
+          {perms.editRecords && (
+            <button className={btn} onClick={() => setOpen(true)}>
+              + {t('newAccount')}
+            </button>
+          )}
+        </div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <div className="rounded-[20px] border border-white/10 bg-white/5 p-3 backdrop-blur-sm">
+            <div className="text-[10px] font-black uppercase tracking-[0.16em] text-amber-100/80">Active</div>
+            <div className="mt-2 text-xl font-black">{activeAccounts}</div>
+          </div>
+          <div className="rounded-[20px] border border-white/10 bg-white/5 p-3 backdrop-blur-sm">
+            <div className="text-[10px] font-black uppercase tracking-[0.16em] text-amber-100/80">Balance</div>
+            <div className="mt-2 text-xl font-black">{money(totalBalance)}</div>
+          </div>
+          <div className="rounded-[20px] border border-white/10 bg-white/5 p-3 backdrop-blur-sm">
+            <div className="text-[10px] font-black uppercase tracking-[0.16em] text-amber-100/80">Waqf holders</div>
+            <div className="mt-2 text-xl font-black">{waqifAccounts}</div>
+          </div>
+        </div>
       </div>
 
       <Table head={[t('accountNo'), t('holder'), t('holderKind'), t('biometric'), t('phone'), t('balance'), t('status'), t('actions')]}>

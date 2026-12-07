@@ -1,12 +1,505 @@
-@import 'tailwindcss';
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700;800&family=Readex+Pro:wght@400;500;600;700&display=swap");
+@import "tailwindcss";
 
 :root {
-  font-family: 'Cairo', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
+  font-family:
+    "IBM Plex Sans Arabic", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  color: #0f172a;
+  background: #f8fafc;
+  --primary: #0f4c3a;
+  --primary-light: #166534;
+  --accent: #d4b05a;
+}
+
+.public-landing {
+  font-family:
+    "IBM Plex Sans Arabic", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  background: #ffffff;
+}
+
+.home-page-typography {
+  direction: rtl;
+  font-family: "Readex Pro", "IBM Plex Sans Arabic", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.home-page-typography h1 {
+  font-size: clamp(2.5rem, 6vw, 4rem);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+  color: #064e3b;
+}
+
+.home-page-typography h2 {
+  font-size: clamp(1.75rem, 4vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.2;
+  color: #0f172a;
+  margin-bottom: 2rem;
+}
+
+.home-page-typography p {
+  font-size: 1.125rem;
+  line-height: 1.8;
+  color: #475569;
+}
+
+.home-page-typography .financial-number {
+  font-family: "Inter", "Readex Pro", sans-serif;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.home-page-typography .text-\[10px\],
+.home-page-typography .text-\[11px\],
+.home-page-typography .text-xs {
+  line-height: 1.6;
+}
+
+.public-landing button,
+.public-landing input,
+.public-landing select,
+.public-landing textarea {
+  font: inherit;
+}
+
+.public-header {
+  box-shadow: 0 10px 30px rgba(8, 38, 28, 0.06);
+}
+
+.public-login-button {
+  border: 1px solid rgba(13, 63, 49, 0.2);
+  border-radius: 999px;
+  background: #0d3f31;
+  color: #fffdf5;
+  padding: 0.65rem 1.1rem;
+  font-size: 0.75rem;
+  font-weight: 800;
+  box-shadow: 0 10px 22px rgba(13, 63, 49, 0.16);
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease,
+    background 180ms ease;
+}
+
+.public-login-button:hover {
+  background: #155b45;
+  transform: translateY(-1px);
+  box-shadow: 0 14px 26px rgba(13, 63, 49, 0.22);
+}
+
+.public-hero {
+  background:
+    linear-gradient(
+      90deg,
+      rgba(248, 251, 248, 0.96) 0%,
+      rgba(248, 251, 248, 0.9) 45%,
+      rgba(8, 43, 32, 0.38) 100%
+    ),
+    url("/bank-assets/public-hero.jpg") center/cover;
+}
+
+.public-hero::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(190, 145, 44, 0.6),
+    transparent
+  );
+}
+
+.public-kicker {
+  border: 1px solid rgba(184, 138, 45, 0.3);
+  background: rgba(255, 250, 231, 0.86);
+  color: #7b5a16;
+}
+
+.public-hero-title {
+  color: #092f24;
+  text-shadow: 0 2px 0 rgba(255, 255, 255, 0.4);
+}
+
+.public-primary-button,
+.public-secondary-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  border-radius: 999px;
+  padding: 0.85rem 1.35rem;
+  font-size: 0.85rem;
+  font-weight: 900;
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.public-primary-button {
+  border: 1px solid rgba(255, 241, 178, 0.8);
+  background: linear-gradient(135deg, #f5dc91, #c8952b);
+  color: #20352a;
+  box-shadow: 0 16px 30px rgba(191, 142, 38, 0.25);
+}
+
+.public-secondary-button {
+  border: 1px solid rgba(13, 63, 49, 0.2);
+  background: rgba(255, 255, 255, 0.78);
+  color: #0d3f31;
+  box-shadow: 0 12px 24px rgba(8, 38, 28, 0.08);
+}
+
+.public-primary-button:hover,
+.public-secondary-button:hover {
+  transform: translateY(-2px);
+}
+
+.public-stat-card {
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow: 0 16px 30px rgba(15, 23, 42, 0.07);
+  backdrop-filter: blur(10px);
+}
+
+.public-hero-card {
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  background: rgba(252, 255, 252, 0.86);
+  box-shadow: 0 30px 90px rgba(7, 37, 27, 0.2);
+  backdrop-filter: blur(16px);
+}
+
+.public-section-card,
+.public-service-card {
+  border: 1px solid rgba(14, 89, 65, 0.12);
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow: 0 20px 48px rgba(15, 38, 29, 0.06);
+}
+
+.public-service-card {
+  border-color: rgba(14, 89, 65, 0.1);
+  box-shadow: 0 18px 38px rgba(15, 38, 29, 0.07);
+}
+
+.public-service-card:hover {
+  transform: translateY(-7px);
+  box-shadow: 0 25px 50px rgba(15, 38, 29, 0.13);
+}
+
+.public-service-card img {
+  filter: saturate(0.82);
+  transition:
+    transform 300ms ease,
+    filter 300ms ease;
+}
+
+.public-service-card:hover img {
+  filter: saturate(1);
+  transform: scale(1.04);
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
   margin: 0;
-  background: #f1f5f9;
+  min-height: 100vh;
+  background:
+    radial-gradient(
+      circle at top left,
+      rgba(217, 169, 62, 0.24),
+      transparent 26%
+    ),
+    radial-gradient(
+      circle at top right,
+      rgba(11, 85, 62, 0.16),
+      transparent 30%
+    ),
+    linear-gradient(135deg, #f9f4ea 0%, #edf4f0 36%, #f6f8f7 100%);
+}
+
+#root {
+  min-height: 100vh;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.35),
+    rgba(237, 243, 239, 0.7)
+  );
+}
+
+.login-shell {
+  background:
+    radial-gradient(
+      circle at 15% 15%,
+      rgba(255, 255, 255, 0.22),
+      transparent 15%
+    ),
+    radial-gradient(
+      circle at 85% 20%,
+      rgba(245, 211, 120, 0.12),
+      transparent 20%
+    ),
+    linear-gradient(135deg, #071f17 0%, #0f3428 30%, #175a3f 60%, #b9892d 100%);
+}
+
+.login-card {
+  position: relative;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(247, 208, 101, 0.4);
+  box-shadow: 0 30px 85px rgba(8, 31, 23, 0.38);
+  backdrop-filter: blur(10px);
+}
+
+.login-card::before {
+  content: "";
+  position: absolute;
+  inset: 14px;
+  border-radius: 22px;
+  border: 1px solid rgba(184, 138, 45, 0.16);
+  pointer-events: none;
+}
+
+.eyebrow {
+  display: inline-block;
+  margin-bottom: 0.65rem;
+  padding: 0.4rem 0.75rem;
+  border-radius: 9999px;
+  background: rgba(184, 138, 45, 0.12);
+  color: #7b5a16;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.brand-mark {
+  background: linear-gradient(135deg, #fffdf6 0%, #f4f9ee 100%);
+  border: 1px solid rgba(184, 138, 45, 0.22);
+}
+
+.brand-mark-main {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 88px;
+  min-height: 76px;
+  padding: 0.7rem 0.8rem;
+  border-radius: 1.6rem;
+  background: linear-gradient(
+    135deg,
+    #fff4cf 0%,
+    #f2d17d 18%,
+    #d4a640 42%,
+    #114d39 100%
+  );
+  border: 1px solid rgba(255, 245, 207, 0.82);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 18px 32px rgba(15, 79, 57, 0.2);
+}
+
+.sidebar .brand-mark-main {
+  position: relative;
+  overflow: hidden;
+}
+
+.sidebar .brand-mark-main::after {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border-radius: 1.2rem;
+  border: 1px solid rgba(255, 247, 214, 0.5);
+  pointer-events: none;
+}
+
+.app-shell {
+  position: relative;
+  background: linear-gradient(
+    180deg,
+    rgba(247, 250, 248, 0.96),
+    rgba(239, 244, 246, 0.96)
+  );
+}
+
+.app-shell::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      120deg,
+      rgba(201, 161, 66, 0.08),
+      transparent 28%,
+      transparent 72%,
+      rgba(16, 94, 66, 0.08)
+    ),
+    radial-gradient(
+      circle at 90% 10%,
+      rgba(201, 161, 66, 0.12),
+      transparent 18%
+    );
+  pointer-events: none;
+}
+
+.sidebar {
+  position: relative;
+  z-index: 1;
+  background: linear-gradient(
+    180deg,
+    rgba(6, 31, 23, 0.99) 0%,
+    rgba(12, 70, 52, 0.97) 42%,
+    rgba(17, 96, 67, 0.98) 100%
+  );
+  box-shadow: 18px 0 42px rgba(18, 65, 50, 0.16);
+  border-right: 1px solid rgba(247, 211, 120, 0.16);
+}
+
+@media (max-width: 767px) {
+  .sidebar {
+    position: relative;
+    width: 100%;
+    height: auto;
+    min-height: auto;
+  }
+
+  .sidebar > div:first-child {
+    padding: 0.75rem;
+  }
+
+  .sidebar nav {
+    display: flex;
+    gap: 0.5rem;
+    overflow-x: auto;
+    padding: 0.5rem 0.75rem 0.75rem;
+  }
+
+  .sidebar .nav-button {
+    flex: 0 0 auto;
+    width: auto;
+    white-space: nowrap;
+  }
+
+  .sidebar > div:last-child {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.75rem;
+  }
+
+  .main-panel {
+    width: 100%;
+  }
+}
+
+.nav-button {
+  border: 1px solid transparent;
+  color: rgba(236, 253, 245, 0.9);
+  background: rgba(255, 255, 255, 0.02);
+  letter-spacing: 0.01em;
+  border-radius: 0.9rem;
+}
+
+.nav-button:hover {
+  background: rgba(184, 138, 45, 0.1);
+  border-color: rgba(247, 193, 72, 0.25);
+  transform: translateX(-2px);
+}
+
+.nav-button.active {
+  background: linear-gradient(135deg, #e6bf68 0%, #c9952a 40%, #b77f1f 100%);
+  color: #fffaf0;
+  box-shadow: 0 18px 35px rgba(184, 138, 45, 0.28);
+  border-color: rgba(255, 248, 220, 0.6);
+}
+
+.main-panel {
+  position: relative;
+  z-index: 1;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.3),
+    rgba(245, 249, 246, 0.82)
+  );
+}
+
+.page-header {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.94) 0%,
+    rgba(248, 250, 248, 0.88) 100%
+  );
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.05);
+  border-bottom: 1px solid rgba(17, 94, 63, 0.08);
+  backdrop-filter: blur(10px);
+}
+
+.page-header::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 160px;
+  background: linear-gradient(90deg, rgba(248, 214, 111, 0.12), transparent);
+  pointer-events: none;
+}
+
+.leadership-shell {
+  background:
+    linear-gradient(
+      135deg,
+      rgba(15, 43, 29, 0.92) 0%,
+      rgba(18, 77, 60, 0.9) 42%,
+      rgba(182, 140, 61, 0.7) 100%
+    ),
+    radial-gradient(
+      circle at top right,
+      rgba(246, 218, 132, 0.12),
+      transparent 26%
+    );
+  border: 1px solid rgba(247, 209, 112, 0.2);
+}
+
+.leadership-card {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.04),
+    rgba(255, 255, 255, 0.02)
+  );
+  border-color: rgba(247, 209, 112, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.portrait-shell {
+  position: relative;
+  padding: 0.32rem;
+  background: linear-gradient(
+    135deg,
+    #f8e5a6 0%,
+    #d6af4f 32%,
+    #9e6d1d 65%,
+    #f5e7bf 100%
+  );
+  box-shadow:
+    0 18px 30px rgba(0, 0, 0, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+.portrait-shell::before {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border-radius: 9999px;
+  border: 1px solid rgba(246, 225, 159, 0.8);
+  pointer-events: none;
+}
+
+.leadership-name {
+  line-height: 1.6;
+  letter-spacing: 0.01em;
+  text-align: center;
 }
 
 /* keep tables readable in RTL and LTR */

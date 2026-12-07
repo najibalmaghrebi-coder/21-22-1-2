@@ -97,15 +97,38 @@ export default function Endowments({ perms }: { perms: Perms }) {
     load();
   };
 
+  const totalValue = rows.reduce((s, e) => s + e.value, 0);
+  const perpetualCount = rows.filter((e) => e.status === 'perpetual').length;
+  const distributionTotal = dists.reduce((s, d) => s + d.total_return, 0);
+
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-xl font-extrabold text-emerald-900">{t('endowments')}</h2>
-        {perms.editRecords && (
-          <button className={btn} onClick={() => setOpen(true)}>
-            + {t('newEndowment')}
-          </button>
-        )}
+      <div className="overflow-hidden rounded-[30px] border border-amber-200/80 bg-[linear-gradient(135deg,_rgba(14,57,43,0.96)_0%,_rgba(26,97,75,0.92)_42%,_rgba(193,146,46,0.9)_100%)] p-5 text-white shadow-[0_20px_45px_rgba(20,59,46,0.2)]">
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div>
+            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-amber-100/80">Waqf portfolio</p>
+            <h2 className="mt-2 text-2xl font-black text-white">{t('endowments')}</h2>
+          </div>
+          {perms.editRecords && (
+            <button className={btn} onClick={() => setOpen(true)}>
+              + {t('newEndowment')}
+            </button>
+          )}
+        </div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <div className="rounded-[20px] border border-white/10 bg-white/5 p-3 backdrop-blur-sm">
+            <div className="text-[10px] font-black uppercase tracking-[0.16em] text-amber-100/80">Total value</div>
+            <div className="mt-2 text-xl font-black">{money(totalValue)}</div>
+          </div>
+          <div className="rounded-[20px] border border-white/10 bg-white/5 p-3 backdrop-blur-sm">
+            <div className="text-[10px] font-black uppercase tracking-[0.16em] text-amber-100/80">Perpetual</div>
+            <div className="mt-2 text-xl font-black">{perpetualCount}</div>
+          </div>
+          <div className="rounded-[20px] border border-white/10 bg-white/5 p-3 backdrop-blur-sm">
+            <div className="text-[10px] font-black uppercase tracking-[0.16em] text-amber-100/80">Allocations</div>
+            <div className="mt-2 text-xl font-black">{money(distributionTotal)}</div>
+          </div>
+        </div>
       </div>
 
       <Table head={[t('name'), t('waqif'), t('kind'), t('value'), t('status'), t('ratios'), t('allocation'), t('actions')]}>

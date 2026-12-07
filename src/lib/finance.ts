@@ -59,6 +59,53 @@ export const allocateReturn = (value: number, ret: number, dev: number, proj: nu
   waqif: (value * ret * waqif) / 10000,
 });
 
+export function validateFinancingInput(input: {
+  principal: number;
+  profit_rate: number;
+  term_months: number;
+  shariah_justification: string;
+  kind: FinancingKind;
+}) {
+  const errors: string[] = [];
+
+  if (!Number.isFinite(input.principal) || input.principal <= 0) {
+    errors.push('المبلغ يجب أن يكون أكبر من صفر | principal must be greater than zero');
+  }
+  if (!Number.isFinite(input.profit_rate) || input.profit_rate < 0 || input.profit_rate > 100) {
+    errors.push('سعر الربح غير صالح | profit rate is out of range');
+  }
+  if (!Number.isFinite(input.term_months) || input.term_months < 1 || input.term_months > 360) {
+    errors.push('مدة التمويل غير صالحة | term months are out of range');
+  }
+  if (!input.shariah_justification?.trim()) {
+    errors.push('المبررات الشرعية إلزامية | shariah justification is required');
+  }
+  if (['murabaha', 'istisnaa'].includes(input.kind) && input.profit_rate > 30) {
+    errors.push('معدل الربح مرتفع جداً في هذه الصيغة | profit rate is unusually high for this financing structure');
+  }
+
+  return errors;
+}
+
+export function validateLedgerInput(input: { amount: number; description: string; debitRef: string; creditRef: string }) {
+  const errors: string[] = [];
+
+  if (!input.description?.trim()) {
+    errors.push('وصف القيد مطلوب | ledger description is required');
+  }
+  if (!Number.isFinite(input.amount) || input.amount <= 0) {
+    errors.push('المبلغ يجب أن يكون أكبر من صفر | amount must be greater than zero');
+  }
+  if (!input.debitRef?.trim() || !input.creditRef?.trim()) {
+    errors.push('يجب تحديد الحساب المدين والدائن | both debit and credit references are required');
+  }
+  if (input.debitRef?.trim() === input.creditRef?.trim()) {
+    errors.push('يجب أن يكون الحساب المدين والدائن مختلفين | debit and credit accounts must differ');
+  }
+
+  return errors;
+}
+
 export type Perms = {
   manageUsers: boolean;
   viewAudit: boolean;

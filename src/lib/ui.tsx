@@ -7,8 +7,8 @@ export const Card: React.FC<{ title?: string; children: React.ReactNode; classNa
   children,
   className = '',
 }) => (
-  <div className={`rounded-xl border border-emerald-900/10 bg-white p-5 shadow-sm ${className}`}>
-    {title && <h3 className="mb-3 text-base font-bold text-emerald-900">{title}</h3>}
+  <div className={`overflow-hidden rounded-[26px] border border-amber-200/70 bg-[linear-gradient(180deg,rgba(255,255,255,0.96),rgba(245,248,245,0.96))] p-5 shadow-[0_18px_35px_rgba(15,23,42,0.06)] ring-1 ring-emerald-100 backdrop-blur-sm ${className}`}>
+    {title && <h3 className="mb-3 border-b border-emerald-100 pb-2 text-base font-black tracking-[-0.02em] text-emerald-950">{title}</h3>}
     {children}
   </div>
 );
@@ -19,15 +19,15 @@ export const KPI: React.FC<{ label: string; value: string; tone?: 'green' | 'gol
   tone = 'green',
 }) => {
   const tones: Record<string, string> = {
-    green: 'bg-emerald-800 text-emerald-50',
-    gold: 'bg-amber-600 text-amber-50',
-    amber: 'bg-amber-100 text-amber-900 border border-amber-300',
-    red: 'bg-red-100 text-red-800 border border-red-300',
+    green: 'border border-emerald-700/20 bg-[linear-gradient(135deg,_rgba(14,77,57,1)_0%,_rgba(22,103,79,1)_48%,_rgba(13,49,39,1)_100%)] text-emerald-50 shadow-[0_18px_30px_rgba(14,97,75,0.18)]',
+    gold: 'border border-amber-200/60 bg-[linear-gradient(135deg,_#f9e9b7_0%,_#e8c973_32%,_#b67e1f_100%)] text-amber-950 shadow-[0_18px_30px_rgba(182,126,31,0.18)]',
+    amber: 'border border-amber-300 bg-[linear-gradient(135deg,_#fffaf0_0%,_#fdf0c2_40%,_#f9e9b8_100%)] text-amber-900 shadow-[0_16px_28px_rgba(180,130,45,0.09)]',
+    red: 'border border-red-200 bg-[linear-gradient(135deg,_#fff8f8_0%,_#ffe7e7_38%,_#fee2e2_100%)] text-red-800 shadow-[0_16px_28px_rgba(220,38,38,0.08)]',
   };
   return (
-    <div className={`rounded-xl p-4 shadow-sm ${tones[tone]}`}>
-      <div className="text-xs font-semibold opacity-80">{label}</div>
-      <div className="mt-1 text-xl font-extrabold tracking-tight">{value}</div>
+    <div className={`rounded-[22px] p-4 ${tones[tone]}`}>
+      <div className="text-[10px] font-black uppercase tracking-[0.14em] opacity-80">{label}</div>
+      <div className="mt-2 text-[1.15rem] font-black tracking-[-0.04em]">{value}</div>
     </div>
   );
 };
@@ -65,16 +65,16 @@ export const Field: React.FC<{ label: string; children: React.ReactNode }> = ({ 
 );
 
 export const inputCls =
-  'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100';
+  'w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100';
 
 export const btn =
-  'rounded-lg bg-emerald-800 px-4 py-2 text-sm font-bold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50';
+  'rounded-xl bg-[linear-gradient(135deg,_#0d3f31_0%,_#0f5e48_40%,_#0b2f25_100%)] px-4 py-2.5 text-sm font-black text-white shadow-[0_18px_28px_rgba(15,94,72,0.22)] transition hover:translate-y-[-1px] hover:shadow-[0_22px_30px_rgba(15,94,72,0.26)] disabled:cursor-not-allowed disabled:opacity-50';
 
 export const btnGold =
-  'rounded-lg bg-amber-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-amber-500 disabled:cursor-not-allowed disabled:opacity-50';
+  'rounded-xl bg-[linear-gradient(135deg,_#f9e7b0_0%,_#e0ba5d_35%,_#b9831f_100%)] px-4 py-2.5 text-sm font-black text-[#1f2d1d] shadow-[0_18px_28px_rgba(217,167,58,0.24)] transition hover:translate-y-[-1px] hover:shadow-[0_22px_32px_rgba(217,167,58,0.28)] disabled:cursor-not-allowed disabled:opacity-50';
 
 export const btnGhost =
-  'rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 transition hover:border-emerald-600 hover:text-emerald-800';
+  'rounded-xl border border-slate-300 bg-white/90 px-3 py-1.5 text-xs font-bold text-slate-700 shadow-sm transition hover:border-emerald-600 hover:text-emerald-800 hover:shadow-[0_12px_20px_rgba(15,94,72,0.08)]';
 
 export const Modal: React.FC<{ open: boolean; onClose: () => void; title: string; children: React.ReactNode }> = ({
   open,
@@ -109,18 +109,18 @@ const CloseBtn: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 };
 
 export const Table: React.FC<{ head: React.ReactNode[]; children: React.ReactNode }> = ({ head, children }) => (
-  <div className="overflow-x-auto rounded-xl border border-slate-200">
+  <div className="overflow-x-auto rounded-[22px] border border-amber-200/60 bg-white shadow-[0_16px_26px_rgba(15,23,42,0.04)]">
     <table className="w-full min-w-[640px] text-start text-sm">
       <thead>
-        <tr className="bg-emerald-900 text-white">
+        <tr className="bg-[linear-gradient(135deg,_#0d3b2d_0%,_#114d39_36%,_#b7862d_100%)] text-white">
           {head.map((h, i) => (
-            <th key={i} className="px-3 py-2.5 text-start font-bold">
+            <th key={i} className="px-3 py-3 text-start text-[11px] font-black uppercase tracking-[0.08em]">
               {h}
             </th>
           ))}
         </tr>
       </thead>
-      <tbody className="divide-y divide-slate-100 bg-white">{children}</tbody>
+      <tbody className="divide-y divide-slate-100 bg-white/80">{children}</tbody>
     </table>
   </div>
 );
